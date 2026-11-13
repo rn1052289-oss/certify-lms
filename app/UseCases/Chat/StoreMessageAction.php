@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  *
  * - ChatMessage 作成時に ChatRoom.last_message_at が更新される
  * - 送信者自身の ChatMember.last_read_at を更新する
- * - DB コミット後に既存 Broadcast と受信者への通知を実行する
+ * - DB コミット後に既存 Broadcast と受信者への通知を実行する(Broadcast の失敗は記録して続行する)
  * - 通知先は現在の受講生・担当コーチのうち、有効なチャット参加者のみ
  */
 final class StoreMessageAction
@@ -42,7 +42,12 @@ final class StoreMessageAction
                 ->update(['last_read_at' => now()]);
 
             DB::afterCommit(function () use ($message, $room, $sender): void {
-                broadcast(new ChatMessageSent($message->load('sender')))->toOthers();
+                // 保存はコミット済みなので、配信サーバーの障害で 500 にせず、記録して通知処理を続ける。
+                try {
+                    broadcast(new ChatMessageSent($message->load('sender')))->toOthers();
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
 
                 $enrollment = $room->enrollment()
                     ->with(['user', 'certification.coaches'])

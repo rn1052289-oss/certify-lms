@@ -112,7 +112,7 @@
 
         <x-card padding="md" shadow="sm">
             <x-slot:header>受講者数</x-slot:header>
-            <div class="text-3xl font-bold text-ink-900 tabular-nums">{{ $plan->users->count() }}</div>
+            <div class="text-3xl font-bold text-ink-900 tabular-nums">{{ number_format($plan->users_count) }}</div>
             <div class="text-sm text-ink-500">名</div>
         </x-card>
     </div>
@@ -120,7 +120,7 @@
     <x-card class="mt-6" padding="md" shadow="sm">
         <x-slot:header>受講者一覧</x-slot:header>
 
-        @if ($plan->users->isEmpty())
+        @if ($users->isEmpty())
             <p class="text-sm text-ink-500 py-4 text-center">このプランを受講中のユーザーはまだいません。</p>
         @else
             <x-table>
@@ -132,7 +132,7 @@
                         <x-table.heading class="text-right">残面談回数</x-table.heading>
                     </x-table.row>
                 </x-slot:head>
-                @foreach ($plan->users as $user)
+                @foreach ($users as $user)
                     <x-table.row>
                         <x-table.cell>
                             <a href="{{ route('admin.users.show', $user) }}" class="text-sm font-medium text-ink-900 hover:text-primary-700">
@@ -153,6 +153,12 @@
                     </x-table.row>
                 @endforeach
             </x-table>
+
+            @if ($users->hasPages())
+                <div class="mt-4">
+                    {{ $users->links() }}
+                </div>
+            @endif
         @endif
     </x-card>
 

@@ -45,9 +45,7 @@ class PlanController extends Controller
     {
         $this->authorize('view', $plan);
 
-        return view('plan.management.show', [
-            'plan' => $action($plan),
-        ]);
+        return view('plan.management.show', $action($plan));
     }
 
     public function create(): View
