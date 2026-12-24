@@ -58,7 +58,9 @@ class GoogleCalendarConnectionTest extends TestCase
         Http::fake(['https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'access-test', 'refresh_token' => 'refresh-test', 'expires_in' => 3600])]);
         $this->actingAs($coach)->withSession(['google_calendar_oauth' => $this->oauth($coach)])->get(route('settings.google-calendar.callback', ['state' => 'state-test', 'code' => 'code-test']))
             ->assertRedirect(route('settings.availability.index'))->assertSessionMissing('google_calendar_oauth');
-        $this->assertDatabaseHas('google_credentials', ['user_id' => $coach->id, 'calendar_id' => 'primary', 'refresh_token' => 'refresh-test']);
+        $this->assertDatabaseHas('google_credentials', ['user_id' => $coach->id, 'calendar_id' => 'primary']);
+        // トークンは DB では暗号化され、モデル経由では元の値で読める
+        $this->assertSame('refresh-test', GoogleCredential::query()->where('user_id', $coach->id)->sole()->refresh_token);
         $this->get(route('settings.google-calendar.callback', ['state' => 'state-test', 'code' => 'code-test']))->assertForbidden();
         Http::assertSentCount(1);
     }

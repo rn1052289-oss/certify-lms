@@ -8,6 +8,8 @@ use App\Models\GoogleCredential;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -42,6 +44,22 @@ class GoogleCredentialTest extends TestCase
         $this->assertSame('primary', $serialized['calendar_id']);
         $this->assertArrayNotHasKey('access_token', $serialized);
         $this->assertArrayNotHasKey('refresh_token', $serialized);
+    }
+
+    public function test_tokens_are_encrypted_in_database_and_decrypted_on_read(): void
+    {
+        $credential = $this->createCredential(User::factory()->coach()->create());
+
+        $row = DB::table('google_credentials')->where('id', $credential->id)->first();
+
+        $this->assertNotSame('access-test', $row->access_token);
+        $this->assertNotSame('refresh-test', $row->refresh_token);
+        $this->assertSame('access-test', Crypt::decryptString($row->access_token));
+        $this->assertSame('refresh-test', Crypt::decryptString($row->refresh_token));
+
+        $fresh = $credential->fresh();
+        $this->assertSame('access-test', $fresh->access_token);
+        $this->assertSame('refresh-test', $fresh->refresh_token);
     }
 
     private function createCredential(User $coach): GoogleCredential

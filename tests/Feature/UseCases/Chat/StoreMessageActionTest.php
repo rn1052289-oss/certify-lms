@@ -199,4 +199,33 @@ class StoreMessageActionTest extends TestCase
             $this->assertSame(1, $coach->notifications()->count());
         }
     }
+
+    public function test_broadcast_failure_does_not_fail_message_or_skip_notifications(): void
+    {
+        Notification::fake();
+
+        $exception = new \RuntimeException('配信サーバーに接続できません。');
+        Event::listen(ChatMessageSent::class, function () use ($exception): void {
+            throw $exception;
+        });
+        $this->mock(ExceptionHandler::class)
+            ->shouldReceive('report')->once()->with($exception);
+
+        $student = User::factory()->student()->inProgress()->create();
+        $coach = User::factory()->coach()->inProgress()->create();
+        $certification = Certification::factory()->published()->create();
+        $enrollment = Enrollment::factory()->for($student)->for($certification)->create();
+        $room = ChatRoom::factory()->for($enrollment)->create();
+        CertificationCoachAssignment::factory()->create([
+            'certification_id' => $certification->id,
+            'user_id' => $coach->id,
+        ]);
+        ChatMember::factory()->create(['chat_room_id' => $room->id, 'user_id' => $student->id]);
+        ChatMember::factory()->create(['chat_room_id' => $room->id, 'user_id' => $coach->id]);
+
+        $message = app(StoreMessageAction::class)($student, $room, ['body' => '配信障害時の確認です。']);
+
+        $this->assertDatabaseHas('chat_messages', ['id' => $message->id, 'body' => '配信障害時の確認です。']);
+        Notification::assertSentTo($coach, ChatMessageReceivedNotification::class);
+    }
 }

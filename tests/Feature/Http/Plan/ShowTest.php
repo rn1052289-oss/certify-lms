@@ -6,6 +6,7 @@ namespace Tests\Feature\Http\Plan;
 
 use App\Models\Plan;
 use App\Models\User;
+use App\UseCases\Plan\ShowAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -48,5 +49,28 @@ class ShowTest extends TestCase
             ->get(route('admin.plans.show', $plan));
 
         $response->assertStatus(403);
+    }
+
+    public function test_plan_users_are_paginated_and_total_count_is_shown(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $plan = Plan::factory()->draft()->create();
+        $perPage = ShowAction::USERS_PER_PAGE;
+
+        User::factory()->student()->count($perPage + 1)->create(['plan_id' => $plan->id]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.plans.show', $plan));
+
+        $response->assertOk();
+        $response->assertViewHas('users', fn ($users): bool => $users->count() === $perPage
+            && $users->total() === $perPage + 1);
+        $response->assertViewHas('plan', fn (Plan $viewPlan): bool => $viewPlan->users_count === $perPage + 1
+            && ! $viewPlan->relationLoaded('users'));
+
+        $this->actingAs($admin)
+            ->get(route('admin.plans.show', ['plan' => $plan, 'page' => 2]))
+            ->assertOk()
+            ->assertViewHas('users', fn ($users): bool => $users->count() === 1);
     }
 }
